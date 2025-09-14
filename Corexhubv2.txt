@@ -1,0 +1,1646 @@
+--// Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+local Camera = workspace.CurrentCamera
+local player = Players.LocalPlayer
+
+-- example script by https://github.com/mstudio45/LinoriaLib/blob/main/Example.lua and modified by deivid
+
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Options = Library.Options
+local Toggles = Library.Toggles
+
+Library.ForceCheckbox = false
+Library.ShowToggleFrameInKeybinds = true
+
+local Window = Library:CreateWindow({
+Title = "Corex Hub",
+Footer = "version: example",
+Icon = 95816097006870,
+NotifySide = "Right",
+ShowCustomCursor = true,
+})
+
+-- Keep your original Tabs definition here
+local Tabs = {
+    ["Auto Tech"]  = Window:AddTab("Auto Tech"),
+    ["Auto"]       = Window:AddTab("Auto"),
+    ["Farm"]       = Window:AddTab("Farm"),
+    ["Tech"]       = Window:AddTab("Tech"),
+    ["Moveset"]    = Window:AddTab("Moveset"),
+    ["Emote"]      = Window:AddTab("Limited Emotes"),
+    ["Invisible"]  = Window:AddTab("Invisible"),
+    ["UI Settings"]= Window:AddTab("UI Settings"),
+    ["Esp"] = Window:AddTab("Esp"),
+}
+
+
+local CombatGroupBox = Tabs["Auto Tech"]:AddLeftGroupbox("Combat Features")
+
+
+local SkytraitEnabled = false
+local SkytraitConnections = {}
+
+-- Clear connections
+local function clearSkytraitConnections()
+    for _, conn in ipairs(SkytraitConnections) do
+        if conn and conn.Disconnect then
+            conn:Disconnect()
+        end
+    end
+    SkytraitConnections = {}
+end
+
+-- Hook animation
+local function onAnimation(id, func)
+    id = tostring(id):gsub("rbxassetid://", "")
+
+    local function hookHumanoid(char)  
+        local humanoid = char and char:WaitForChild("Humanoid", 1)  
+        if not humanoid then return end  
+
+        local conn = humanoid.AnimationPlayed:Connect(function(v)  
+            local vID = tostring(v.Animation.AnimationId):gsub("rbxassetid://", "")  
+            if id == vID and SkytraitEnabled then  
+                func(v)  
+            end  
+        end)  
+        table.insert(SkytraitConnections, conn)  
+    end  
+
+    if LocalPlayer.Character then
+        hookHumanoid(LocalPlayer.Character)
+    end
+    table.insert(SkytraitConnections, LocalPlayer.CharacterAdded:Connect(hookHumanoid))
+end
+
+-- Make player face closest enemy
+local function faceClosestPlayer(duration)
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+
+    local root = char.HumanoidRootPart  
+    local closest, dist = nil, math.huge  
+
+for _, plr in pairs(Players:GetPlayers()) do  
+    if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then  
+        local hrp = plr.Character.HumanoidRootPart  
+        local mag = (hrp.Position - root.Position).Magnitude  
+        if mag < dist then  
+            dist = mag  
+            closest = hrp  
+        end  
+    end  
+end
+
+    if closest then  
+        local endTime = tick() + duration  
+        task.spawn(function()  
+            while tick() < endTime and char and root do  
+                root.CFrame = CFrame.lookAt(root.Position, Vector3.new(closest.Position.X, root.Position.Y, closest.Position.Z))  
+                task.wait(0.03)  
+            end  
+        end)  
+    end
+end
+
+-- Setup Skytrait logic
+local function setupSkytrait()
+    onAnimation("10503381238", function(animation)
+        task.wait(0.3)
+
+        local char = player.Character  
+        if char and char:FindFirstChild("Communicate") then  
+            local args = {  
+                {  
+                    Dash = Enum.KeyCode.W,  
+                    Key = Enum.KeyCode.Q,  
+                    Goal = "KeyPress"  
+                }  
+            }  
+            char.Communicate:FireServer(unpack(args))  
+        end  
+
+        faceClosestPlayer(1)  
+        warn("Skytrait triggered on animation:", animation.Animation.AnimationId)  
+    end)
+end
+
+--// GUI Toggle
+CombatGroupBox:AddToggle("SkytraitToggle", {
+    Text = "Skytrait Tech",
+    Default = false,
+    Callback = function(Value)
+        SkytraitEnabled = Value
+        if Value then
+            clearSkytraitConnections()
+            setupSkytrait()
+            Library:Notify("Skytrait Tech Enabled", 3)
+        else
+            clearSkytraitConnections()
+            Library:Notify("Skytrait Tech Disabled", 3)
+        end
+    end
+})
+
+--// Instant Twisted
+local twistedConnection
+local function disconnectTwisted()
+    if twistedConnection then
+        twistedConnection:Disconnect()
+        twistedConnection = nil
+    end
+end
+
+CombatGroupBox:AddToggle("TwistedToggle", {
+    Text = "Instant Twisted",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            local function hookHumanoid(char)
+                local humanoid = char:WaitForChild("Humanoid")
+                twistedConnection = humanoid.AnimationPlayed:Connect(function(v)
+                    local vID = tostring(v.Animation.AnimationId):gsub("rbxassetid://", "")
+                    if vID == "13294471966" then
+                        task.wait(0.1)
+                        local comm = char:WaitForChild("Communicate", 5)
+                        if comm then
+                            local args = {
+                                {
+                                    Dash = Enum.KeyCode.W,
+                                    Key = Enum.KeyCode.Q,
+                                    Goal = "KeyPress"
+                                }
+                            }
+                            comm:FireServer(unpack(args))
+                        end
+                    end
+                end)
+            end
+
+            if LocalPlayer.Character then
+                hookHumanoid(LocalPlayer.Character)
+            end
+            LocalPlayer.CharacterAdded:Connect(hookHumanoid)
+
+            Library:Notify("Instant Twisted Enabled")
+        else
+            disconnectTwisted()
+            Library:Notify("Instant Twisted Disabled")
+        end
+    end
+})
+
+--// Sky Upper Dash
+local skyUpperConnection
+local function disconnectSkyUpper()
+    if skyUpperConnection then
+        skyUpperConnection:Disconnect()
+        skyUpperConnection = nil
+    end
+end
+
+CombatGroupBox:AddToggle("SkyUpperToggle", {
+    Text = "Sky Upper Dash",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            local function onAnimation(id, func)
+                id = tostring(id):gsub("rbxassetid://", "")
+
+                local function hookHumanoid(char)
+                    local humanoid = char:WaitForChild("Humanoid", 5)
+                    if not humanoid then return end
+
+                    skyUpperConnection = humanoid.AnimationPlayed:Connect(function(track)
+                        local anim = track.Animation
+                        if anim and tostring(anim.AnimationId):gsub("rbxassetid://", "") == id then
+                            func(track, char)
+                        end
+                    end)
+                end
+
+                if LocalPlayer.Character then
+                    hookHumanoid(LocalPlayer.Character)
+                end
+                LocalPlayer.CharacterAdded:Connect(hookHumanoid)
+            end
+
+            -- Main Sky Upper Dash logic
+            onAnimation("10503381238", function(animation, char)
+                local root = char:FindFirstChild("HumanoidRootPart")
+                if not root then return end
+
+                -- find closest target
+                local closest, dist = nil, math.huge
+                for _, plr in pairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                        local hrp = plr.Character.HumanoidRootPart
+                        local mag = (hrp.Position - root.Position).Magnitude
+                        if mag < dist then
+                            dist = mag
+                            closest = hrp
+                        end
+                    end
+                end
+
+                task.wait(0.5)
+
+                -- Move up 5 studs
+                root.CFrame = root.CFrame + Vector3.new(0, 5, 0)
+
+                -- Fire dash remote
+                local comm = char:FindFirstChild("Communicate")
+                if comm then
+                    local args = {
+                        {
+                            Dash = Enum.KeyCode.W,
+                            Key = Enum.KeyCode.Q,
+                            Goal = "KeyPress"
+                        }
+                    }
+                    comm:FireServer(unpack(args))
+                end
+
+                -- Anchor for 1 second
+                root.Anchored = true
+                task.wait(1)
+                root.Anchored = false
+            end)
+
+            Library:Notify("Sky Upper Dash Enabled")
+        else
+            disconnectSkyUpper()
+            Library:Notify("Sky Upper Dash Disabled")
+        end
+    end
+})
+
+--// Instant Lethal Dash
+local instantLethalEnabled = false
+local lethalConnection
+
+local function disconnectLethal()
+    if lethalConnection then
+        lethalConnection:Disconnect()
+        lethalConnection = nil
+    end
+end
+
+local function hookHumanoid(char)
+    local humanoid = char:WaitForChild("Humanoid", 5)
+    if not humanoid then return end
+
+    disconnectLethal() -- remove old connection
+    lethalConnection = humanoid.AnimationPlayed:Connect(function(track)
+        local anim = track.Animation
+        if anim and tostring(anim.AnimationId):gsub("rbxassetid://", "") == "12296113986" then
+            if not instantLethalEnabled then return end
+
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
+
+            task.wait(1.59) -- delay before dash
+
+            -- Move player upward
+            root.CFrame = root.CFrame + Vector3.new(0, 5, 0)
+
+            -- Fire dash remote
+            local comm = char:FindFirstChild("Communicate")
+            if comm then
+                comm:FireServer({
+                    Dash = Enum.KeyCode.W,
+                    Key = Enum.KeyCode.Q,
+                    Goal = "KeyPress"
+                })
+            end
+
+            -- Temporary anchor
+            root.Anchored = true
+            task.wait(1)
+            root.Anchored = false
+        end
+    end)
+end
+
+CombatGroupBox:AddToggle("InstantLethalDashToggle", {
+    Text = "Instant Lethal Dash",
+    Default = false,
+    Callback = function(Value)
+        instantLethalEnabled = Value
+
+        if Value then
+            if LocalPlayer.Character then
+                hookHumanoid(LocalPlayer.Character)
+            end
+            LocalPlayer.CharacterAdded:Connect(hookHumanoid)
+
+            Library:Notify("Instant Lethal Dash Enabled")
+        else
+            disconnectLethal()
+            Library:Notify("Instant Lethal Dash Disabled")
+        end
+    end
+})
+
+-- Tech Tab
+local TechGroup = Tabs.Tech:AddLeftGroupbox("Tech Features")
+
+-- Loop Dash (runs once only)
+local loopDashLoaded = false
+TechGroup:AddToggle("LoopDash", {
+Text = "Loop Dash",
+Default = false,
+Callback = function(Value)
+if Value and not loopDashLoaded then
+loopDashLoaded = true
+Library:Notify("Loop Dash Activated!", 3)
+loadstring(game:HttpGet("https://pastefy.app/cfzd2aCT/raw"))()
+elseif not Value then
+Library:Notify("Loop Dash is Off", 3)
+end
+end
+})
+
+-- Emote Dash (runs once only)
+local emoteDashLoaded = false
+TechGroup:AddToggle("EmoteDash", {
+Text = "Emote Dash",
+Default = false,
+Callback = function(Value)
+if Value and not emoteDashLoaded then
+emoteDashLoaded = true
+Library:Notify("Emote Dash Activated!", 3)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/gamerscripter90/EmoteDash/main/EmoteDash.lua.txt"))()
+elseif not Value then
+Library:Notify("Emote Dash is Off", 3)
+end
+end
+})
+
+-- Flag for M1 Reset
+local m1ResetLoaded = false
+
+-- Inside your Tech tab group (TechGroup:AddToggle)
+TechGroup:AddToggle("M1 Reset", {
+Text = "M1 Reset",
+Default = false,
+Tooltip = "Enable M1 Reset",
+Callback = function(Value)
+if Value then
+if not m1ResetLoaded then
+m1ResetLoaded = true
+Library:Notify("M1 Reset Activated", 3)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/gamerscripter90/Ne-woader/main/m1reset.lua.txt"))()
+else
+Library:Notify("M1 Reset already loaded", 3)
+end
+else
+Library:Notify("M1 Reset is Off", 3)
+end
+end
+})
+
+-- Flag for Oreo Tech
+local oreoTechLoaded = false
+
+-- Add Oreo Tech toggle inside your TechGroup
+TechGroup:AddToggle("OreoTech", {
+Text = "Oreo Tech",
+Default = false,
+Tooltip = "Enable Oreo Tech",
+Callback = function(Value)
+if Value then
+if not oreoTechLoaded then
+oreoTechLoaded = true
+Library:Notify("Oreo Tech Activated", 3)
+loadstring(game:HttpGet("https://pastefy.app/Bz0tD2NL/raw"))()
+else
+Library:Notify("Oreo Tech already loaded", 3)
+end
+else
+Library:Notify("Oreo Tech is Off", 3)
+end
+end
+})
+
+-- Flag for Teleport Bringer
+local teleportBringerLoaded = false
+
+-- Add Teleport Bringer toggle inside your TechGroup
+TechGroup:AddToggle("TeleportBringer", {
+Text = "Teleport Bringer",
+Default = false,
+Tooltip = "Enable Teleport Bringer",
+Callback = function(Value)
+if Value then
+if not teleportBringerLoaded then
+teleportBringerLoaded = true
+Library:Notify("Teleport Bringer Activated", 3)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/gamerscripter90/Thestrongestbdbd/main/NewTeleportbringer.txt"))()
+else
+Library:Notify("Teleport Bringer already loaded", 3)
+end
+else
+Library:Notify("Teleport Bringer is Off", 3)
+end
+end
+})
+
+-- Flag for All in one Garou tech
+local garouTechLoaded = false
+
+-- Add toggle to the TechGroup
+TechGroup:AddToggle("GarouTech", {
+Text = "All in one Garou tech",
+Default = false,
+Tooltip = "Enable All in one Garou tech",
+Callback = function(Value)
+if Value then
+if not garouTechLoaded then
+garouTechLoaded = true
+Library:Notify("All in one Garou tech Activated", 3)
+loadstring(game:HttpGet("https://raw.githubusercontent.com/gamerscripter90/Thestrongestenen/main/tired.txt"))()
+else
+Library:Notify("All in one Garou tech already loaded", 3)
+end
+else
+Library:Notify("All in one Garou tech is Off", 3)
+end
+end
+})
+
+-- Flag for Kiba Tech V3
+local kibaTechLoaded = false
+
+--// Kiba Tech V4 Toggle
+
+TechGroup:AddToggle("KibaTechV4", {
+    Text = "Kiba Tech V4 OP",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            if not kibaTechLoaded then
+                kibaTechLoaded = true
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/MerebennieOfficial/ExoticJn/refs/heads/main/Kibav4"))()
+                Library:Notify("Kiba Tech V4 Activated", 3)
+            else
+                Library:Notify("Kiba Tech V4 already loaded", 3)
+            end
+        else
+            Library:Notify("Kiba Tech V4 is Off", 3)
+            -- Optional: add cleanup here
+        end
+    end
+})
+
+local opAutoTechLoaded = false
+
+TechGroup:AddToggle("OpAutoTechToggle", {
+    Text = "Op auto tech by Dovi",
+    Default = false,
+    Tooltip = "Activate Op auto tech script by Dovi",
+    Callback = function(Value)
+        if Value then
+            if not opAutoTechLoaded then
+                opAutoTechLoaded = true
+                Library:Notify("Op auto tech by Dovi Activated", 3)
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/needanewphone32-eng/tsbfiles/refs/heads/main/Main.lua"))()
+            else
+                Library:Notify("Op auto tech already loaded", 3)
+            end
+        else
+            Library:Notify("Op auto tech is Off", 3)
+            -- Optional: add cleanup or unload logic here if the script supports it
+        end
+    end
+})
+
+
+-- Auto tab
+
+local AutoGroup = Tabs["Auto"]:AddLeftGroupbox("Auto Features")
+
+-- Flag for Auto Uppercut
+local autoUppercutLoaded = false
+local autoUppercutEnabled = false
+local uppercutConnections = {}
+
+-- Function to disconnect existing connections
+local function clearUppercutConnections()
+for _, conn in ipairs(uppercutConnections) do
+if conn and conn.Disconnect then
+conn:Disconnect()
+end
+end
+uppercutConnections = {}
+end
+
+-- Hook animation function
+local function hookAnimation(animId, callback)
+animId = tostring(animId):gsub("rbxassetid://", "")
+
+local function hookHumanoid(char)
+local humanoid = char:WaitForChild("Humanoid", 5)
+if humanoid then
+local conn = humanoid.AnimationPlayed:Connect(function(animationTrack)
+local vID = tostring(animationTrack.Animation.AnimationId):gsub("rbxassetid://", "")
+if vID == animId and autoUppercutEnabled then
+task.spawn(function()
+callback(animationTrack)
+end)
+end
+end)
+table.insert(uppercutConnections, conn)
+end
+end
+
+-- Hook existing character
+if game.Players.LocalPlayer.Character then
+hookHumanoid(game.Players.LocalPlayer.Character)
+end
+
+-- Hook future respawns
+table.insert(uppercutConnections, game.Players.LocalPlayer.CharacterAdded:Connect(hookHumanoid))
+
+end
+
+-- Uppercut callback function
+local function performUppercut(animationTrack)
+local char = game.Players.LocalPlayer.Character
+if char and char:FindFirstChild("Communicate") then
+local args = {
+{
+Goal = "KeyPress",
+Key = Enum.KeyCode.Space
+}
+}
+char.Communicate:FireServer(unpack(args))
+end
+end
+
+-- Animation IDs that trigger uppercut
+local uppercutAnimations = {
+"13532604085",
+"10469639222",
+"13295919399",
+"13378751717",
+"14001963401",
+"15240176873",
+"16515448089",
+"17889471098"
+}
+
+-- Add Auto Uppercut toggle to Auto tab
+AutoGroup:AddToggle("AutoUppercut", {
+Text = "Auto Uppercut",
+Default = false,
+Tooltip = "Automatically perform Uppercut when animation plays",
+Callback = function(Value)
+autoUppercutEnabled = Value
+
+if not Value then
+autoUppercutEnabled = false
+clearUppercutConnections()
+Library:Notify("Auto Uppercut Disabled", 3)
+
+end
+
+-- Clear any previous connections
+clearUppercutConnections()
+
+-- Hook all animations    
+    for _, animId in ipairs(uppercutAnimations) do    
+        hookAnimation(animId, performUppercut)    
+    end
+
+end
+
+})
+
+-- Auto Floriz variables
+local autoFlorizEnabled = false
+local autoFlorizConnection = nil
+local isTweening = false
+local lastPlaying = false
+local cooldown = false
+
+-- Animation + Settings
+local animationId = "rbxassetid://10503381238"
+local TWEEN_HEIGHT_OFFSET = Vector3.new(0, 8, 0)
+local MAX_RANGE = 7
+
+-- Normalize function for animation IDs
+local function normalizeAnimId(id)
+    return tostring(id):gsub("http://www.roblox.com/asset/%?id=", "rbxassetid://")
+end
+
+-- Get closest enemy player (returns HRP)
+local function getClosestPlayer()
+    local closestHRP = nil
+    local shortestDist = MAX_RANGE
+
+    local character = LocalPlayer.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local targetHRP = plr.Character.HumanoidRootPart
+            local dist = (hrp.Position - targetHRP.Position).Magnitude
+            if dist < shortestDist then
+                shortestDist = dist
+                closestHRP = targetHRP
+            end
+        end
+    end
+
+    return closestHRP
+end
+
+-- Auto Floriz loop
+local function startAutoFloriz()
+    if autoFlorizConnection then return end
+    autoFlorizConnection = RunService.RenderStepped:Connect(function()
+        if not autoFlorizEnabled then
+            if autoFlorizConnection then
+                autoFlorizConnection:Disconnect()
+                autoFlorizConnection = nil
+            end
+            return
+        end
+
+        local character = LocalPlayer.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChild("Humanoid")
+        if not character or not hrp or not humanoid then return end
+
+        -- Detect if animation is playing
+        local isPlaying = false
+        for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+            if track.Animation then
+                local animId = normalizeAnimId(track.Animation.AnimationId)
+                if animId == animationId then
+                    isPlaying = true
+                    break
+                end
+            end
+        end
+
+        if isPlaying and not isTweening and not lastPlaying and not cooldown then
+            isTweening = true
+            lastPlaying = true
+            cooldown = true
+
+            task.delay(0.18, function()
+                local targetHRP = getClosestPlayer()
+
+                if targetHRP then
+                    local targetPos = targetHRP.Position + TWEEN_HEIGHT_OFFSET
+                    local tween = TweenService:Create(hrp, TweenInfo.new(0.1, Enum.EasingStyle.Linear), {
+                        CFrame = CFrame.new(targetPos)
+                    })
+                    tween:Play()
+                    tween.Completed:Wait()
+                end
+
+                -- Fire the move
+                local character = LocalPlayer.Character
+local tool = LocalPlayer.Backpack:FindFirstChild("Hunter's Grasp")
+                local remote = character:FindFirstChild("Communicate")
+                if tool and remote then
+                    remote:FireServer({
+                        ["Tool"] = tool,
+                        ["Goal"] = "Console Move"
+                    })
+                end
+
+                isTweening = false
+
+                -- Reset cooldown after 15 sec
+                task.delay(15, function()
+                    cooldown = false
+                end)
+            end)
+        elseif not isPlaying then
+            lastPlaying = false
+        end
+    end)
+end
+
+-- Stop Auto Floriz
+local function stopAutoFloriz()
+    autoFlorizEnabled = false
+    if autoFlorizConnection then
+        autoFlorizConnection:Disconnect()
+        autoFlorizConnection = nil
+    end
+end
+
+-- Add toggle to GUI
+AutoGroup:AddToggle("AutoFloriz", {
+    Text = "Auto Floriz Tech",
+    Default = false,
+    Tooltip = "Automatically performs Floriz Tech",
+    Callback = function(Value)
+        autoFlorizEnabled = Value
+        if Value then
+            startAutoFloriz()
+            Library:Notify("Auto Floriz Tech Enabled", 3)
+        else
+            stopAutoFloriz()
+            Library:Notify("Auto Floriz Tech Disabled", 3)
+        end
+    end
+})
+
+--// True DownSlam variables
+local isTrueDownSlamEnabled = false
+local trueDownSlamConnection
+local lastUsed = {}
+
+--// Services
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = game:GetService("Players").LocalPlayer
+
+--// Wait for character function
+local function waitForCharacter()
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local humanoid = char:WaitForChild("Humanoid")
+    local hrp = char:WaitForChild("HumanoidRootPart")
+    char.PrimaryPart = hrp
+    return char, humanoid
+end
+
+local Character, Humanoid = waitForCharacter()
+
+--// Lift character function
+local function liftCharacter()
+    if not Character or not Character.PrimaryPart then return end
+    local originalSubject = Camera.CameraSubject
+    Camera.CameraSubject = nil
+
+    local startCFrame = Character:GetPivot()
+    local targetCFrame = startCFrame + Vector3.new(0, 7, 0)
+    local steps, duration = 10, 0.1
+    for i = 1, steps do
+        local alpha = i / steps
+        Character:PivotTo(startCFrame:Lerp(targetCFrame, alpha))
+        task.wait(duration / steps)
+    end
+
+    Camera.CameraSubject = originalSubject
+end
+
+--// Animation IDs
+local LIFT_IDS = {
+    ["rbxassetid://13532600125"] = true,
+    ["rbxassetid://10469630950"] = true,
+    ["rbxassetid://13296577783"] = true,
+    ["rbxassetid://13370310513"] = true,
+    ["rbxassetid://15240216931"] = true,
+    ["rbxassetid://16515520431"] = true,
+    ["rbxassetid://17889461810"] = true,
+}
+
+local JUMP_IDS = {
+    ["rbxassetid://13532604085"] = true,
+    ["rbxassetid://10469639222"] = true,
+    ["rbxassetid://13295919399"] = true,
+    ["rbxassetid://13378751717"] = true,
+    ["rbxassetid://15240176873"] = true,
+    ["rbxassetid://16515448089"] = true,
+    ["rbxassetid://17889471098"] = true,
+}
+
+--// On RenderStep
+local function onRenderStep()
+    if LocalPlayer.Character ~= Character then
+        Character, Humanoid = waitForCharacter()
+    end
+
+    for _, track in pairs(Humanoid:GetPlayingAnimationTracks()) do
+        local animId = tostring(track.Animation.AnimationId):gsub("http://www.roblox.com/asset/?id=", "rbxassetid://")
+        local now = tick()
+
+        if LIFT_IDS[animId] and (not lastUsed[animId] or now - lastUsed[animId] > 0.5) then
+            lastUsed[animId] = now
+            task.delay(0.15, liftCharacter)
+        elseif JUMP_IDS[animId] and (not lastUsed[animId] or now - lastUsed[animId] > 0.5) then
+            lastUsed[animId] = now
+            task.delay(0.15, function()
+                Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            end)
+        end
+    end
+end
+
+--// Start/Stop functions
+local function startTrueDownSlam()
+    if trueDownSlamConnection then return end
+    trueDownSlamConnection = RunService.RenderStepped:Connect(onRenderStep)
+end
+
+local function stopTrueDownSlam()
+    if trueDownSlamConnection then
+        trueDownSlamConnection:Disconnect()
+        trueDownSlamConnection = nil
+    end
+end
+
+--// Add toggle to GUI
+AutoGroup:AddToggle("TrueDownSlam", {
+    Text = "True DownSlam",
+    Default = false,
+    Tooltip = "Automatically lift and jump on certain animations",
+    Callback = function(Value)
+        isTrueDownSlamEnabled = Value
+        if Value then
+            startTrueDownSlam()
+            Library:Notify("True DownSlam Enabled", 3)
+        else
+            stopTrueDownSlam()
+            Library:Notify("True DownSlam Disabled", 3)
+        end
+    end
+})
+
+local autoSideDashAssistLoaded = false
+
+AutoGroup:AddToggle("AutoSideDashAssist", {
+    Text = "Auto side dash assist by paki",
+    Default = false,
+    Tooltip = "Enable Auto side dash assist by paki",
+    Callback = function(Value)
+        if Value then
+            if not autoSideDashAssistLoaded then
+                autoSideDashAssistLoaded = true
+                Library:Notify("Auto side dash assist by paki Activated", 3)
+                loadstring(game:HttpGet("https://raw.githubusercontent.com/Cyborg883/FakeDash/refs/heads/main/Protected_5833389828844912.lua"))()
+            else
+                Library:Notify("Auto side dash assist by paki already loaded", 3)
+            end
+        else
+            Library:Notify("Auto side dash assist by paki is Off", 3)
+            -- Optional: add unload/cleanup logic here if supported
+        end
+    end
+})
+
+
+-- UI Settings
+local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu", "wrench")
+MenuGroup:AddToggle("KeybindMenuOpen", {
+Default = Library.KeybindFrame.Visible,
+Text = "Open Keybind Menu",
+Callback = function(value)
+Library.KeybindFrame.Visible = value
+end,
+})
+MenuGroup:AddToggle("ShowCustomCursor", {
+Text = "Custom Cursor",
+Default = true,
+Callback = function(Value)
+Library.ShowCustomCursor = Value
+end,
+})
+MenuGroup:AddDropdown("NotificationSide", {
+Values = { "Left", "Right" },
+Default = "Right",
+Text = "Notification Side",
+Callback = function(Value)
+Library:SetNotifySide(Value)
+end,
+})
+MenuGroup:AddDropdown("DPIDropdown", {
+Values = { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
+Default = "100%",
+Text = "DPI Scale",
+Callback = function(Value)
+Value = Value:gsub("%%", "")
+local DPI = tonumber(Value)
+Library:SetDPIScale(DPI)
+end,
+})
+MenuGroup:AddDivider()
+MenuGroup:AddLabel("Menu bind")
+:AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
+MenuGroup:AddButton("Unload", function()
+Library:Unload()
+end)
+
+Library.ToggleKeybind = Options.MenuKeybind
+
+local InvisibleGroup = Tabs["Invisible"]:AddLeftGroupbox("Invisible Features")
+
+-- Invisible Table Flip
+
+local autoInvisibleTableFlipEnabled = false
+local invisibleConnections = {}
+
+-- Clear existing connections
+local function clearInvisibleConnections()
+    for _, conn in ipairs(invisibleConnections) do
+        if conn and conn.Disconnect then
+            conn:Disconnect()
+        end
+    end
+    invisibleConnections = {}
+end
+
+-- Generic function to hook animation for local player
+local function hookInvisibleAnimation(animId, callback)
+    animId = tostring(animId):gsub("rbxassetid://", "")
+
+    local function connectHumanoid(char)
+        local humanoid = char:WaitForChild("Humanoid", 5)
+        if not humanoid then return end
+
+        local conn = humanoid.AnimationPlayed:Connect(function(animationTrack)
+            local vID = tostring(animationTrack.Animation.AnimationId):gsub("rbxassetid://", "")
+            if vID == animId and autoInvisibleTableFlipEnabled then
+                task.spawn(function()
+                    callback(animationTrack)
+                end)
+            end
+        end)
+        table.insert(invisibleConnections, conn)
+    end
+
+    -- Hook current character
+    if LocalPlayer.Character then
+        connectHumanoid(LocalPlayer.Character)
+    end
+
+    -- Hook future respawns
+    table.insert(invisibleConnections, LocalPlayer.CharacterAdded:Connect(connectHumanoid))
+end
+
+-- Define what happens when the animation plays
+local function performInvisibleTableFlip(animationTrack)
+    -- Execute external script or any logic
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/tamarixr/tamhub/main/invistablefli.lua"))()
+    warn("Invisible Table Flip triggered: " .. animationTrack.Animation.AnimationId)
+end
+
+-- Add GUI toggle
+InvisibleGroup:AddToggle("InvisibleTableFlip", {
+    Text = "Invisible Table Flip",
+    Default = false,
+    Callback = function(Value)
+        autoInvisibleTableFlipEnabled = Value
+        clearInvisibleConnections()
+        if Value then
+            hookInvisibleAnimation("11365563255", performInvisibleTableFlip)
+            Library:Notify("Invisible Table Flip Enabled", 3)
+        else
+            Library:Notify("Invisible Table Flip Disabled", 3)
+        end
+    end
+})
+
+-- Invisible Block variables
+local invisibleBlockEnabled = false
+local invisibleBlockConnection = nil
+local invisibleBlockLoop = nil
+local targetBlockAnimationId = "rbxassetid://10470389827"
+
+-- Function to stop the target animation
+local function blockAnimation(humanoid)
+    for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+        if track.Animation and track.Animation.AnimationId == targetBlockAnimationId then
+            track:Stop()
+            track:Destroy()
+        end
+    end
+end
+
+-- Function to enable Invisible Block
+local function enableInvisibleBlock()
+    local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+    local humanoid = char:WaitForChild("Humanoid")
+
+    -- Loop to constantly stop the animation
+    invisibleBlockLoop = task.spawn(function()
+        while invisibleBlockEnabled and humanoid and humanoid.Parent do
+            blockAnimation(humanoid)
+            task.wait(0.05)
+        end
+    end)
+
+    -- Stop any new animation that plays
+    invisibleBlockConnection = humanoid.AnimationPlayed:Connect(function(track)
+        if track.Animation and track.Animation.AnimationId == targetBlockAnimationId then
+            track:Stop()
+            track:Destroy()
+        end
+    end)
+
+    -- Reapply on respawn
+    table.insert(invisibleConnections, LocalPlayer.CharacterAdded:Connect(function(char)
+        task.wait(1)
+        if invisibleBlockEnabled then
+            enableInvisibleBlock()
+        end
+    end))
+end
+
+-- Function to disable Invisible Block
+local function disableInvisibleBlock()
+    invisibleBlockEnabled = false
+    if invisibleBlockConnection then
+        invisibleBlockConnection:Disconnect()
+        invisibleBlockConnection = nil
+    end
+    if invisibleBlockLoop then
+        invisibleBlockLoop = nil
+    end
+end
+
+-- Add toggle to the Invisible tab
+InvisibleGroup:AddToggle("InvisibleBlock", {
+    Text = "Invisible Block",
+    Default = false,
+    Callback = function(Value)
+        invisibleBlockEnabled = Value
+        disableInvisibleBlock() -- Clear any previous
+        if Value then
+            enableInvisibleBlock()
+            Library:Notify("Invisible Block Enabled", 3)
+        else
+            Library:Notify("Invisible Block Disabled", 3)
+        end
+    end
+})
+
+
+
+-- Groupbox under Farm tab
+local FarmFeatures = Tabs.Farm:AddLeftGroupbox("Farm Features")
+
+-- Settings
+local distanceBehind = 7
+local tweenTime = 0.2
+local farmEnabled = false
+local selectedPlayer = nil
+local currentTween
+
+-- Toggle: Farm Player
+FarmFeatures:AddToggle("FarmPlayerToggle", {
+    Text = "Farm Player",
+    Default = false,
+    Callback = function(Value)
+        farmEnabled = Value
+    end
+})
+
+-- Dropdown: Select Player
+local dropdown = FarmFeatures:AddDropdown("SelectPlayer", {
+    Values = {},
+    Default = nil,
+    Text = "Select Player",
+    Callback = function(Value)
+        selectedPlayer = Value
+        Library:Notify("Selected player: " .. tostring(Value), 3)
+    end
+})
+
+-- Update dropdown list whenever players change
+local function updatePlayerList()
+    local names = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(names, plr.Name)
+        end
+    end
+    Options.SelectPlayer:SetValues(names)
+end
+Players.PlayerAdded:Connect(updatePlayerList)
+Players.PlayerRemoving:Connect(updatePlayerList)
+updatePlayerList()
+
+-- Function to get closest player
+local function getClosestPlayer()
+    local closest, dist = nil, math.huge
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local mag = (HumanoidRootPart.Position - plr.Character.HumanoidRootPart.Position).Magnitude
+            if mag < dist then
+                closest, dist = plr, mag
+            end
+        end
+    end
+    return closest
+end
+
+-- Farming loop
+RunService.Heartbeat:Connect(function()
+    if not farmEnabled then return end
+
+    -- Pick target: dropdown-selected or closest
+    local target
+    if selectedPlayer then
+        local plr = Players:FindFirstChild(selectedPlayer)
+        if plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            target = plr
+        end
+    end
+    if not target then
+        target = getClosestPlayer()
+    end
+
+    -- Farm logic
+    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+        local targetRoot = target.Character.HumanoidRootPart
+        local backVector = -targetRoot.CFrame.LookVector * distanceBehind
+        local targetPos = targetRoot.Position + backVector
+
+        -- Cancel old tween
+        if currentTween then
+            currentTween:Cancel()
+        end
+
+        -- Tween to new position
+        local tweenInfo = TweenInfo.new(tweenTime, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+        currentTween = TweenService:Create(HumanoidRootPart, tweenInfo, {
+            CFrame = CFrame.new(targetPos, targetRoot.Position)
+        })
+        currentTween:Play()
+    end
+end)
+
+-- Add groupbox inside Moveset tab
+local MovesetFeatures = Tabs.Moveset:AddLeftGroupbox("Moveset Features")
+
+-- Track if Invisible Moveset is already loaded
+local invisibleMovesetLoaded = false
+
+-- Dropdown: Choose a moveset
+local selectedMoveset = "Invisible Moveset"
+MovesetFeatures:AddDropdown("SelectMoveset", {
+    Values = { "Invisible Moveset", "Kiba", "Saitama", "Genos" },
+    Default = "Invisible Moveset",
+    Text = "Select Moveset",
+    Callback = function(Value)
+        selectedMoveset = Value
+        Library:Notify("Selected Moveset: " .. tostring(Value), 3)
+    end
+})
+
+-- "Use Moveset" Toggle
+MovesetFeatures:AddToggle("UseMoveset", {
+    Text = "Use Moveset",
+    Default = false,
+    Callback = function(Value)
+        if Value then
+            if selectedMoveset == "Invisible Moveset" then
+                if not invisibleMovesetLoaded then
+                    invisibleMovesetLoaded = true
+                    loadstring(game:HttpGet("https://pastefy.app/PdwU4WT8/raw"))()
+                    Library:Notify("Invisible Moveset Activated!", 3)
+                else
+                    Library:Notify("Invisible Moveset already loaded!", 3)
+                end
+            else
+                Library:Notify("No logic for " .. selectedMoveset .. " yet!", 3)
+            end
+        else
+            Library:Notify("Moveset Disabled!", 3)
+        end
+    end
+})
+
+--// Limited Emotes Tab
+local EmoteGroup = Tabs.Emote:AddLeftGroupbox("Emote Features")
+
+-- Toggle: Divine Form
+EmoteGroup:AddToggle("DivineForm", {
+    Text = "Divine Form",
+    Default = false,
+    Tooltip = "Activate Divine Form",
+    Callback = function(Value)
+        if Value then
+            Library:Notify("Divine Form Activated!", 3)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/IdkRandomUsernameok/PublicAssets/refs/heads/main/Releases/MUI.lua"))()
+        else
+            Library:Notify("Divine Form is Off", 3)
+        end
+    end
+})
+
+-- Add "Emerge but low" toggle inside Emote tab group
+
+EmoteGroup:AddToggle("EmergeButLow", {
+    Text = "Emerge but low",
+    Default = false,
+    Tooltip = "Activate Emerge but low",
+    Callback = function(Value)
+        if Value then
+            Library:Notify("Emerge but low Activated!", 3)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/Yourfavoriteguy/HAHAHHA/refs/heads/main/EmergeButLow", true))()
+        else
+            Library:Notify("Emerge but low is Off", 3)
+        end
+    end
+})
+
+-- Add "All Basic Emote" toggle inside Emote tab group
+EmoteGroup:AddToggle("AllBasicEmote", {
+    Text = "All Basic Emote",
+    Default = false,
+    Tooltip = "Activate All Basic Emotes",
+    Callback = function(Value)
+        if Value then
+            Library:Notify("All Basic Emote Activated!", 3)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/Cyborg883/EmoteGui/refs/heads/main/Protected_4900496055951847.lua"))()
+        else
+            Library:Notify("All Basic Emote is Off", 3)
+        end
+    end
+})
+
+-- Add "Animation GUI" toggle inside Emote tab group
+EmoteGroup:AddToggle("AnimationGUI", {
+    Text = "Animation GUI",
+    Default = false,
+    Tooltip = "Activate Animation GUI",
+    Callback = function(Value)
+        if Value then
+            Library:Notify("Animation GUI Activated!", 3)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/Mautiku/ehh/main/strong%20guest.lua.txt"))()
+        else
+            Library:Notify("Animation GUI is Off", 3)
+        end
+    end
+})
+
+-- Add "Buy Limited Emote" toggle inside Emote tab group
+EmoteGroup:AddToggle("BuyLimitedEmote", {
+    Text = "Buy Limited Emote",
+    Default = false,
+    Tooltip = "Enable Buy Limited Emote Script",
+    Callback = function(Value)
+        if Value then
+            Library:Notify("Buy Limited Emote Activated!", 3)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/ArchIsDead/Arch-Vault/refs/heads/main/buy-unreleased-emote.lua"))()
+        else
+            Library:Notify("Buy Limited Emote is Off", 3)
+        end
+    end
+})
+
+-- Add "Extra slot" toggle inside Emote tab group
+
+EmoteGroup:AddToggle("ExtraSlotToggle", {
+    Text = "Extra slot",
+    Default = false,
+    Tooltip = "Activate Extra slot attributes",
+    Callback = function(Value)
+        local Players = cloneref(game:GetService('Players'))
+        local lplr = Players.LocalPlayer
+
+        if Value then
+            lplr:SetAttribute('ExtraSlots', true)
+            lplr:SetAttribute('VIPServer', true)
+            Library:Notify("Extra slot Activated", 3)
+        else
+            lplr:SetAttribute('ExtraSlots', false)
+            lplr:SetAttribute('VIPServer', false)
+            Library:Notify("Extra slot Deactivated", 3)
+        end
+    end
+})
+
+
+-- Add a new tab called "Main Tab"
+Tabs["Main Tab"] = Window:AddTab("Main Tab")
+
+-- Add a groupbox inside Main Tab
+local MainGroupBox = Tabs["Main Tab"]:AddLeftGroupbox("Main Features")
+
+-- Vars
+local desiredSpeed = 26
+local defaultSpeed = 16
+local speedConns = {}
+local noStunEnabled = false
+
+-- Functions
+local function applySpeed()
+    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if hum and hum.WalkSpeed ~= desiredSpeed then
+        hum.WalkSpeed = desiredSpeed
+    end
+end
+
+local function resetSpeed()
+    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.WalkSpeed = defaultSpeed
+    end
+end
+
+local function clearSpeedConns()
+    for _, conn in pairs(speedConns) do
+        conn:Disconnect()
+    end
+    speedConns = {}
+end
+
+local function enableNoStun()
+    clearSpeedConns()
+    for _ = 1, 3 do
+        table.insert(speedConns, RunService.RenderStepped:Connect(applySpeed))
+    end
+    noStunEnabled = true
+end
+
+local function disableNoStun()
+    clearSpeedConns()
+    resetSpeed()
+    noStunEnabled = false
+end
+
+-- Add toggle to Main tab
+MainGroupBox:AddToggle("NoStunToggle", {Text = "No Stun", Default = false}):OnChanged(function(Value)
+    if Value then
+        enableNoStun()
+    else
+        disableNoStun()
+    end
+end)
+
+-- Add slider to control speed
+MainGroupBox:AddSlider("SpeedSlider", {
+    Text = "Walk Speed",
+    Default = desiredSpeed,
+    Min = 16,
+    Max = 100,
+    Rounding = 0,
+}):OnChanged(function(Value)
+    desiredSpeed = Value
+    if noStunEnabled then
+        applySpeed()
+    end
+end)
+
+-- Reapply on respawn
+player.CharacterAdded:Connect(function()
+    task.wait(0.1)
+    if noStunEnabled then
+        enableNoStun() -- re-create the loop instead of just applying once
+    else
+        resetSpeed()
+    end
+end)
+
+-- Add Auto Block v11 Notpaki toggle
+MainGroupBox:AddToggle("AutoBlockV11", {
+    Text = "Auto Block v11 Notpaki",
+    Default = false,
+    Tooltip = "Activates Auto Block v11 script"
+}):OnChanged(function(Value)
+    if Value then
+        -- Run the script when toggle is enabled
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/Cyborg883/CombatGUI/refs/heads/main/TSBCombatGUI"))()
+    else
+        -- You can add disable logic here if the script supports it
+        -- Right now it's a one-time execution
+    end
+end)
+
+-- Flag for Garou Damage Boost
+local garouBoostEnabled = false
+local garouBoostConns = {}
+
+-- Function to enable Garou Boost
+local function enableGarouBoost()
+    if garouBoostEnabled then return end
+    garouBoostEnabled = true
+
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+
+    local function onAnimation(id, func)
+        id = tostring(id):gsub("rbxassetid://", "")
+
+        local function connectHumanoid(humanoid)
+            if humanoid then
+                table.insert(garouBoostConns, humanoid.AnimationPlayed:Connect(function(track)
+                    local vID = track.Animation.AnimationId:gsub("rbxassetid://", "")
+                    if id == vID then
+                        func(track)
+                    end
+                end))
+            end
+        end
+
+        -- Current character
+        local char = LocalPlayer.Character
+        if char then
+            connectHumanoid(char:FindFirstChildOfClass("Humanoid"))
+        end
+
+        -- On respawn
+        table.insert(garouBoostConns, LocalPlayer.CharacterAdded:Connect(function(char)
+            connectHumanoid(char:WaitForChild("Humanoid"))
+        end))
+    end
+
+    -- Hook the Garou second move
+    onAnimation("12296113986", function()
+        local success, err = pcall(function()
+            loadstring(game:HttpGet("https://pastefy.app/28llYN2d/raw"))()
+        end)
+        if not success then
+            warn("Failed to load Dunked Garou script:", err)
+        end
+    end)
+
+    Library:Notify("Garou Damage Boost Enabled", 3)
+end
+
+-- Function to disable Garou Boost
+local function disableGarouBoost()
+    for _, conn in pairs(garouBoostConns) do
+        conn:Disconnect()
+    end
+    garouBoostConns = {}
+    garouBoostEnabled = false
+    Library:Notify("Garou Damage Boost Disabled", 3)
+end
+
+-- Add toggle in Main Tab
+MainGroupBox:AddToggle("GarouDamageBoost", {
+    Text = "More damage in second move (Garou)",
+    Default = false,
+    Tooltip = "Boosts Garou's 2nd move damage"
+}):OnChanged(function(Value)
+    if Value then
+        enableGarouBoost()
+    else
+        disableGarouBoost()
+    end
+end)
+
+local noDashCdEnabled = false
+local noDashCdConnection
+
+local function enableNoDashCd()
+    workspace:SetAttribute("NoDashCooldown", true)
+    workspace:SetAttribute("VIPServer", tostring(game.Players.LocalPlayer.UserId))
+    workspace:SetAttribute("VIPServerOwner", game.Players.LocalPlayer.Name)
+end
+
+local function disableNoDashCd()
+    workspace:SetAttribute("NoDashCooldown", false)
+    workspace:SetAttribute("VIPServer", nil)
+    workspace:SetAttribute("VIPServerOwner", nil)
+end
+
+MainGroupBox:AddToggle("NoDashCdToggle", {
+    Text = "No dash Cd",
+    Default = false,
+    Tooltip = "Toggle No dash cooldown",
+    Callback = function(Value)
+        noDashCdEnabled = Value
+        if Value then
+            enableNoDashCd()
+            Library:Notify("No dash Cd Enabled", 3)
+        else
+            disableNoDashCd()
+            Library:Notify("No dash Cd Disabled", 3)
+        end
+    end
+})
+
+local EspGroup = Tabs.Esp:AddLeftGroupbox("Esp Features")
+
+local pingESPEnabled = false
+local pingESPFolder = nil
+local renderConnection = nil
+local playerAddedConnection = nil
+
+-- Function to create a Ping ESP billboard on a player
+local function createPingESP(player)
+    if player == LocalPlayer then return end
+    if pingESPFolder == nil then return end
+    
+    local bb = Instance.new("BillboardGui")
+    bb.Name = player.Name .. "_PingESP"
+    bb.Size = UDim2.new(0, 100, 0, 40)
+    bb.AlwaysOnTop = true
+    bb.MaxDistance = 200
+    bb.Parent = pingESPFolder
+    
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Size = UDim2.new(1, 0, 1, 0)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Text = "Loading..."
+    textLabel.Font = Enum.Font.SciFi
+    textLabel.TextSize = 12
+    textLabel.TextColor3 = Color3.new(1, 1, 1)
+    textLabel.Parent = bb
+    
+    -- Update the billboard adornment every frame
+    if not renderConnection then
+        renderConnection = RunService.RenderStepped:Connect(function()
+            for _, p in pairs(pingESPFolder:GetChildren()) do
+                local plrName = p.Name:gsub("_PingESP", "")
+                local plr = Players:FindFirstChild(plrName)
+                if plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    p.Adornee = plr.Character.HumanoidRootPart
+                    local ping = plr:GetAttribute("Ping") or 0
+                    local label = p:FindFirstChildOfClass("TextLabel")
+                    if label then
+                        label.Text = math.floor(ping) .. "ms"
+                        local clampedPing = math.clamp(ping, 0, 300)
+                        label.TextColor3 = Color3.new(clampedPing/300, (300-clampedPing)/300, 0)
+                        local hum = plr.Character:FindFirstChild("Humanoid")
+                        if hum and hum.Health <= 0 then
+                            label.TextColor3 = Color3.new(0, 0, 0)
+                        end
+                    end
+                else
+                    p.Adornee = nil
+                end
+            end
+        end)
+    end
+    
+    player.CharacterAdded:Connect(function(char)
+        bb.Adornee = char:WaitForChild("HumanoidRootPart")
+    end)
+end
+
+-- Function to cleanup Ping ESP GUIs and event listeners
+local function clearPingESP()
+    if renderConnection then
+        renderConnection:Disconnect()
+        renderConnection = nil
+    end
+    if playerAddedConnection then
+        playerAddedConnection:Disconnect()
+        playerAddedConnection = nil
+    end
+    if pingESPFolder then
+        pingESPFolder:ClearAllChildren()
+        pingESPFolder:Destroy()
+        pingESPFolder = nil
+    end
+end
+
+-- Add toggle to Esp tab
+EspGroup:AddToggle("PingESP", {
+    Text = "Ping ESP",
+    Default = false,
+    Tooltip = "Show player ping as onscreen labels",
+    Callback = function(Value)
+        pingESPEnabled = Value
+        
+        if Value then
+            if not pingESPFolder then
+                pingESPFolder = Instance.new("Folder")
+                pingESPFolder.Name = "PingESP"
+                pingESPFolder.Parent = game.CoreGui
+            end
+            
+            -- Create ESP for all existing players
+            for _, plr in pairs(Players:GetPlayers()) do
+                createPingESP(plr)
+            end
+            
+            -- Connect new players
+            playerAddedConnection = Players.PlayerAdded:Connect(createPingESP)
+            
+            Library:Notify("Ping ESP Enabled", 3)
+        else
+            clearPingESP()
+            Library:Notify("Ping ESP Disabled", 3)
+        end
+    end
+})
+
+-- Addons
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+
+ThemeManager:SetFolder("MyScriptHub")
+SaveManager:SetFolder("MyScriptHub/specific-game")
+SaveManager:SetSubFolder("specific-place")
+
+SaveManager:BuildConfigSection(Tabs["UI Settings"])
+ThemeManager:ApplyToTab(Tabs["UI Settings"])
+
+SaveManager:LoadAutoloadConfig()
